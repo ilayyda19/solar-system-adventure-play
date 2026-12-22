@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Solar System Adventure</title>
+  <script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+  <style>
+    body { margin: 0; background: #10143a; color: #f5f7ff; font-family: Arial, sans-serif; text-align: center; }
+    h1 { color: #ffd646; margin: 16px 0 4px; font-size: 28px; }
+    p { margin: 4px 0 12px; font-size: 15px; }
+    #game { width: 1040px; height: 780px; margin: 0 auto; }
+    #status { color: #ffd646; }
+    footer { font-size: 12px; opacity: 0.7; margin: 10px 0 20px; }
+  </style>
+</head>
+<body>
+  <h1>Solar System Adventure</h1>
+  <p>An educational Java Swing game for children aged 6 to 10 &middot; YZ 203 Visual Programming, Erciyes University</p>
+  <p id="status">Loading the game, please wait (the first start can take up to a minute)...</p>
+  <div id="game"></div>
+  <footer>Runs the original Java program in the browser. Built with CheerpJ.</footer>
+
+  <script type="module">
+    // The JAR sits next to this page. CheerpJ sees the web server root as /app,
+    // so the path is "/app" + this page's folder + the JAR name. This works both
+    // locally (http://localhost:8080/) and on GitHub Pages (https://<user>.github.io/<repo>/).
+    const folder = location.pathname.replace(/[^/]*$/, "");
+    const jar = "/app" + folder + "SolarSystemAdventure.jar";
+
+    await cheerpjInit({ version: 21 });   // must match the Java version the JAR was built for
+    cheerpjCreateDisplay(1040, 780, document.getElementById("game"));
+    document.getElementById("status").textContent = "Have fun, Explorer!";
+    await cheerpjRunJar(jar);
+  </script>
+</body>
+</html>
