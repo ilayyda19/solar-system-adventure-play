@@ -6,30 +6,50 @@
   <title>Solar System Adventure</title>
   <script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
   <style>
-    body { margin: 0; background: #10143a; color: #f5f7ff; font-family: Arial, sans-serif; text-align: center; }
-    h1 { color: #ffd646; margin: 16px 0 4px; font-size: 28px; }
-    p { margin: 4px 0 12px; font-size: 15px; }
-    #game { width: 1040px; height: 780px; margin: 0 auto; }
-    #status { color: #ffd646; }
-    footer { font-size: 12px; opacity: 0.7; margin: 10px 0 20px; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body { background: #10143a; color: #f5f7ff; font-family: Arial, sans-serif; }
+    header { height: 34px; display: flex; align-items: center; justify-content: center; gap: 14px; }
+    header b { color: #ffd646; font-size: 18px; }
+    header span { font-size: 13px; opacity: 0.8; }
+    #status { color: #ffd646; opacity: 1; }
+    #stage { margin: 0 auto; overflow: hidden; }
+    #game { width: 1040px; height: 780px; transform-origin: top left; }
   </style>
 </head>
 <body>
-  <h1>Solar System Adventure</h1>
-  <p>An educational Java Swing game for children aged 6 to 10 &middot; YZ 203 Visual Programming, Erciyes University</p>
-  <p id="status">Loading the game, please wait (the first start can take up to a minute)...</p>
-  <div id="game"></div>
-  <footer>Runs the original Java program in the browser. Built with CheerpJ.</footer>
+  <header>
+    <b>Solar System Adventure</b>
+    <span>YZ 203 Visual Programming, Erciyes University</span>
+    <span id="status">Loading, please wait (up to a minute the first time)...</span>
+  </header>
+  <div id="stage"><div id="game"></div></div>
 
   <script type="module">
+    // The game window is 1040 x 780. On a small screen the whole game is shrunk so it fits
+    // under the title bar. Open the page with ?scale=1 to switch this off.
+    const W = 1040, H = 780, TOP = 34;
+    const noScale = new URLSearchParams(location.search).get("scale") === "1";
+    const stage = document.getElementById("stage");
+    const game = document.getElementById("game");
+
+    function fit() {
+      const k = noScale ? 1 : Math.min(1, (innerWidth - 8) / W, (innerHeight - TOP - 4) / H);
+      game.style.transform = "scale(" + k + ")";
+      stage.style.width = Math.floor(W * k) + "px";
+      stage.style.height = Math.floor(H * k) + "px";
+      document.body.style.overflow = noScale ? "auto" : "hidden";
+    }
+    fit();
+    addEventListener("resize", fit);
+
     // The JAR sits next to this page. CheerpJ sees the web server root as /app,
-    // so the path is "/app" + this page's folder + the JAR name. This works both
-    // locally (http://localhost:8080/) and on GitHub Pages (https://<user>.github.io/<repo>/).
+    // so the path is "/app" + this page's folder + the JAR name. This works on
+    // https://<user>.github.io/<repo>/ and on a custom domain (folder "/").
     const folder = location.pathname.replace(/[^/]*$/, "");
     const jar = "/app" + folder + "SolarSystemAdventure.jar";
 
     await cheerpjInit({ version: 21 });   // must match the Java version the JAR was built for
-    cheerpjCreateDisplay(1040, 780, document.getElementById("game"));
+    cheerpjCreateDisplay(W, H, game);
     document.getElementById("status").textContent = "Have fun, Explorer!";
     await cheerpjRunJar(jar);
   </script>
