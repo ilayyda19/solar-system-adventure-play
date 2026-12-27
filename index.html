@@ -41,8 +41,11 @@
     // The JAR sits next to this page. CheerpJ sees the web server root as /app,
     // so the path is "/app" + this page's folder + the JAR name. This works on
     // https://<user>.github.io/<repo>/ and on a custom domain (folder "/").
+    // NEW VERSION = NEW NAME: rename the JAR (v2, v3, ...) before every upload and change this line.
+    // A new name means no browser or GitHub cache can give the old game back.
+    const JAR_NAME = "SolarSystemAdventure-v2.jar";
     const folder = location.pathname.replace(/[^/]*$/, "");
-    const jar = "/app" + folder + "SolarSystemAdventure.jar";
+    const jar = "/app" + folder + JAR_NAME;
 
     await cheerpjInit({ version: 21 });   // must match the Java version the JAR was built for
     cheerpjCreateDisplay(W, H, document.getElementById("game"));
