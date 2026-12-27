@@ -43,11 +43,72 @@
     // https://<user>.github.io/<repo>/ and on a custom domain (folder "/").
     // NEW VERSION = NEW NAME: rename the JAR (v2, v3, ...) before every upload and change this line.
     // A new name means no browser or GitHub cache can give the old game back.
-    const JAR_NAME = "SolarSystemAdventure-v2.jar";
+    const JAR_NAME = "SolarSystemAdventure-v3.jar";
     const folder = location.pathname.replace(/[^/]*$/, "");
     const jar = "/app" + folder + JAR_NAME;
 
-    await cheerpjInit({ version: 21 });   // must match the Java version the JAR was built for
+    // ---- Sound: CheerpJ gives Java no sound lines, so the page plays the sounds itself.
+    // SoundPlayer.browserPlay(int) is a native method; this function is its body.
+    // Each sound is a list of parts: [startHz, endHz, wobbleHz, wobbleSpeed, seconds],
+    // the same numbers as tone(...) in SoundPlayer.java. startHz 0 = silence.
+    const SOUNDS = [
+      [[200, 520, 0, 0, 0.45]],                                            // 0 rocket
+      [[880, 880, 0, 0, 0.15], [0, 0, 0, 0, 0.06], [880, 880, 0, 0, 0.2]],  // 1 signal
+      [[520, 520, 150, 9, 0.5]],                                           // 2 alien
+      [[1300, 450, 0, 0, 0.45]],                                           // 3 UFO
+      [[1568, 1568, 0, 0, 0.1], [1976, 1976, 0, 0, 0.1], [2637, 2637, 0, 0, 0.18]], // 4 star
+      [[523, 523, 0, 0, 0.12], [659, 659, 0, 0, 0.12], [784, 784, 0, 0, 0.12], [1047, 1047, 0, 0, 0.3]], // 5 success
+      [[330, 160, 0, 0, 0.45]],                                            // 6 oops
+      [[180, 60, 40, 30, 0.8]]                                             // 7 crash
+    ];
+    let audio = null;
+    function unlockAudio() {            // browsers allow sound only after the player clicks once
+      if (!audio) {
+        audio = new AudioContext();
+      }
+      if (audio.state === "suspended") {
+        audio.resume();
+      }
+    }
+    addEventListener("pointerdown", unlockAudio, true);
+    addEventListener("keydown", unlockAudio, true);
+
+    async function Java_solaradventure_SoundPlayer_browserPlay(lib, sound) {
+      if (!audio || !SOUNDS[sound]) {
+        return;                         // no click yet, or an unknown number
+      }
+      let t = audio.currentTime + 0.02;
+      for (const [startHz, endHz, wobbleHz, wobbleSpeed, seconds] of SOUNDS[sound]) {
+        if (startHz > 0) {
+          const osc = audio.createOscillator();     // a sine wave, like Math.sin in Java
+          osc.frequency.setValueAtTime(startHz, t);
+          osc.frequency.linearRampToValueAtTime(endHz, t + seconds);
+          if (wobbleHz > 0) {                       // a slow second wave moves the pitch up and down
+            const lfo = audio.createOscillator();
+            const depth = audio.createGain();
+            lfo.frequency.value = wobbleSpeed;
+            depth.gain.value = wobbleHz;
+            lfo.connect(depth).connect(osc.frequency);
+            lfo.start(t);
+            lfo.stop(t + seconds);
+          }
+          const volume = audio.createGain();        // fade in and out (20 ms), like "fade" in Java
+          volume.gain.setValueAtTime(0, t);
+          volume.gain.linearRampToValueAtTime(0.3, t + 0.02);
+          volume.gain.setValueAtTime(0.3, t + seconds - 0.02);
+          volume.gain.linearRampToValueAtTime(0, t + seconds);
+          osc.connect(volume).connect(audio.destination);
+          osc.start(t);
+          osc.stop(t + seconds);
+        }
+        t += seconds;
+      }
+    }
+
+    await cheerpjInit({                   // must match the Java version the JAR was built for
+      version: 21,
+      natives: { Java_solaradventure_SoundPlayer_browserPlay }
+    });
     cheerpjCreateDisplay(W, H, document.getElementById("game"));
     document.getElementById("status").textContent = "Have fun, Explorer!";
     await cheerpjRunJar(jar);
