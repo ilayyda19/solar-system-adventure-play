@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Solar System Adventure: saved data</title>
+  <style>
+    body { margin: 0; background: #10143a; color: #f5f7ff; font-family: Arial, sans-serif; }
+    main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 60px; }
+    h1 { color: #ffd646; font-size: 28px; margin: 0 0 6px; }
+    h2 { color: #ffd646; font-size: 20px; margin: 30px 0 6px; }
+    p { margin: 4px 0; line-height: 1.4; }
+    .note { opacity: 0.8; font-size: 14px; }
+    .bar { display: flex; gap: 12px; align-items: center; margin: 16px 0 4px; flex-wrap: wrap; }
+    button, a.button { background: #3346c8; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px;
+                       font-size: 15px; font-weight: bold; cursor: pointer; text-decoration: none; }
+    a.button { background: #3dbe6e; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; background: #1c2459; border-radius: 8px; overflow: hidden; }
+    th { background: #2c3570; color: #ffd646; text-align: left; padding: 9px 12px; font-size: 14px; }
+    td { padding: 8px 12px; border-top: 1px solid #2c3570; font-size: 14px; vertical-align: top; }
+    .empty { color: #ffd646; font-weight: bold; }
+    code { background: #0b0f2c; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Saved data</h1>
+    <p>This page reads the game's browser database <code>SolarSystemAdventureDB</code> (IndexedDB).
+       The data stays in this browser only; nothing is sent to a server.</p>
+    <p class="note">The game page copies its save files into the database every 3 seconds while it is open.</p>
+    <div class="bar">
+      <button id="refresh">Refresh</button>
+      <a class="button" href="./">Back to the game</a>
+      <span id="when" class="note"></span>
+    </div>
+
+    <h2>progress</h2>
+    <p class="note">From solar-progress.properties: where the player is, so "Continue" works.</p>
+    <div id="progress"></div>
+
+    <h2>explorerLog</h2>
+    <p class="note">From solar-log.csv: every space fact the player has learned.</p>
+    <div id="explorerLog"></div>
+
+    <h2>settings</h2>
+    <p class="note">From solar-settings.properties: the nickname and the sound choice.</p>
+    <div id="settings"></div>
+  </main>
+
+  <script type="module">
+    import { openDb, readRows, PLANETS } from "./savedb.js";
+
+    // What each saved key means, so the table is easy to read.
+    const MEANING = {
+      planet: v => "Planet the player is on now: " + (PLANETS[Number(v)] || "?"),
+      memory: v => v === "true" ? "Memory Cards done on this planet" : "Memory Cards not done yet",
+      sound: v => v === "true" ? "Sound Memory done on this planet" : "Sound Memory not done yet",
+      path: v => v === "true" ? "Path Game done on this planet" : "Path Game not done yet",
+      finished: v => v === "true" ? "All 8 planets finished" : "Adventure not finished yet",
+      playerName: v => "Nickname shown in the game",
+      soundOn: v => v === "true" ? "Sound is on" : "Sound is off"
+    };
+
+    // Builds a table with textContent only, so nothing saved can run as HTML.
+    function showTable(id, columns, rows) {
+      const box = document.getElementById(id);
+      box.replaceChildren();
+      if (rows.length === 0) {
+        const p = document.createElement("p");
+        p.className = "empty";
+        p.textContent = "No rows yet: play the game first, then press Refresh.";
+        box.append(p);
+        return;
+      }
+      const table = document.createElement("table");
+      const head = table.insertRow();
+      for (const [title] of columns) {
+        const th = document.createElement("th");
+        th.textContent = title;
+        head.append(th);
+      }
+      for (const row of rows) {
+        const tr = table.insertRow();
+        for (const [, cell] of columns) {
+          tr.insertCell().textContent = cell(row);
+        }
+      }
+      box.append(table);
+    }
+
+    async function load() {
+      const db = await openDb();
+      const progress = await readRows(db, "progress");
+      const log = await readRows(db, "explorerLog");
+      const settings = await readRows(db, "settings");
+      const info = await readRows(db, "info");
+      db.close();
+
+      const meaning = r => (MEANING[r.key] ? MEANING[r.key](r.value) : "");
+      showTable("progress", [["key", r => r.key], ["value", r => r.value], ["meaning", meaning]], progress);
+      showTable("explorerLog", [["#", r => r.id], ["planet", r => r.planet], ["mission", r => r.mission], ["fact", r => r.fact]], log);
+      showTable("settings", [["key", r => r.key], ["value", r => r.value], ["meaning", meaning]], settings);
+
+      const last = info.find(r => r.key === "lastCopied");
+      document.getElementById("when").textContent =
+        (last ? "Last copied from the game: " + last.value : "Not copied yet") +
+        " · read at " + new Date().toLocaleTimeString();
+    }
+
+    document.getElementById("refresh").addEventListener("click", load);
+    load();
+  </script>
+</body>
+</html>

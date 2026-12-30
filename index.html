@@ -11,6 +11,7 @@
     header b { color: #ffd646; font-size: 17px; }
     header span { font-size: 13px; opacity: 0.85; }
     #status { color: #ffd646; }
+    header a { color: #3dbe6e; font-size: 13px; font-weight: bold; }
     #hint { display: none; background: #ffd646; color: #10143a; font-size: 14px; font-weight: bold;
             text-align: center; padding: 5px; }
     #game { width: 1040px; height: 780px; margin: 0 auto; }
@@ -21,11 +22,14 @@
     <b>Solar System Adventure</b>
     <span>YZ 203 Visual Programming, Erciyes University</span>
     <span id="status">Loading, please wait (up to a minute the first time)...</span>
+    <a href="data.html" target="_blank">Saved data</a>
   </header>
   <div id="hint">The game is taller than your screen: press Ctrl and &minus; (zoom out) until this message goes away, or press F11 for full screen.</div>
   <div id="game"></div>
 
   <script type="module">
+    import { openDb, replaceRows, parseProperties, parseLog } from "./savedb.js";
+
     // The game window is 1040 x 780 and is drawn at its real size. If the browser window is
     // smaller, the page asks the player to zoom out. Browser zoom shrinks everything,
     // so the clicks still land in the right place.
@@ -111,6 +115,50 @@
     });
     cheerpjCreateDisplay(W, H, document.getElementById("game"));
     document.getElementById("status").textContent = "Have fun, Explorer!";
+
+    // ---- Database: copy the game's 3 save files from CheerpJ's /files folder into
+    // SolarSystemAdventureDB (savedb.js) every 3 seconds, so data.html can show them as tables.
+    // A table is rewritten only when its file has changed since the last copy.
+    const SAVE_FILES = [
+      ["progress", "/files/solar-progress.properties", parseProperties],
+      ["explorerLog", "/files/solar-log.csv", parseLog],
+      ["settings", "/files/solar-settings.properties", parseProperties]
+    ];
+    const lastText = {};
+    let db = null;
+    let copying = false;
+    async function copySavesToDb() {
+      if (copying) {
+        return;                         // the last copy is still running
+      }
+      copying = true;
+      try {
+        db = db || await openDb();
+        let changed = false;
+        for (const [store, path, parse] of SAVE_FILES) {
+          let text;
+          try {
+            text = await (await cjFileBlob(path)).text();
+          } catch (e) {
+            continue;                   // the game has not written this file yet
+          }
+          if (text !== lastText[store]) {
+            await replaceRows(db, store, parse(text));
+            lastText[store] = text;
+            changed = true;
+          }
+        }
+        if (changed) {
+          await replaceRows(db, "info", [{ key: "lastCopied", value: new Date().toLocaleString() }]);
+        }
+      } catch (e) {
+        console.log("Saved data: could not copy to the database", e);
+      } finally {
+        copying = false;
+      }
+    }
+    setInterval(copySavesToDb, 3000);
+
     await cheerpjRunJar(jar);
   </script>
 </body>
